@@ -46,6 +46,35 @@ async function getNearbyYoubike({
     .slice(0, limit);
 }
 
+// 區域查詢版 YouBike 工具
+async function getYoubikeByArea({
+  area,
+  available_amount = 0,
+  limit = 5,
+}) {
+  const res = await fetch(YOUBIKE_API);
+  const data = await res.json();
+
+  const stations = data
+    .filter((s) => s.act === "1" && s.sarea.includes(area))
+    .map((s) => ({
+      name: s.sna.replace(/^YouBike2\.0_/, ""),
+      area: s.sarea,
+      address: s.ar,
+      available_rent: s.available_rent_bikes,
+      available_return: s.available_return_bikes,
+      total: s.Quantity,
+    }))
+    .filter((s) => s.available_rent >= available_amount)
+    .slice(0, limit);
+
+  if (stations.length === 0) {
+    return `${area}內沒有可用的 YouBike 站點，或該區域不存在。`;
+  }
+
+  return stations;
+}
+
 export const youbikeTool = defineTool({
   name: "get_nearby_youbike",
   description: "取得指定經緯度座標附近可租借的 YouBike 站點",
@@ -62,5 +91,19 @@ export const youbikeTool = defineTool({
       .default(0)
       .describe("至少可租借車輛數，預設 0"),
     limit: z.number().default(3).describe("回傳筆數上限，預設 3"),
+  }),
+});
+
+export const youbikeAreaTool = defineTool({
+  name: "get_youbike_by_area",
+  description: "根據台北市行政區名稱查詢可租借的 YouBike 站點（如大安區、信義區、中山區等）",
+  fn: getYoubikeByArea,
+  parameters: z.object({
+    area: z.string().describe("台北市行政區名稱，例如：大安區、信義區、中山區等"),
+    available_amount: z
+      .number()
+      .default(0)
+      .describe("至少可租借車輛數，預設 0"),
+    limit: z.number().default(5).describe("回傳筆數上限，預設 5"),
   }),
 });
